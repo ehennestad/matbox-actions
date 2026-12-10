@@ -161,7 +161,7 @@ jobs:
       - name: Run tests on base branch (before)
         if: ${{ steps.changes.outputs.count != '0' }}
         continue-on-error: true
-        uses: ehennestad/matbox-actions/run-before-after-tests@main
+        uses: ehennestad/matbox-actions/run-before-after-tests@claude/project-thread-ybgasz
         with:
           working_directory: ${{ github.workspace }}/before
           test_file_list: ${{ steps.changes.outputs.test_file_list }}
@@ -176,7 +176,7 @@ jobs:
       - name: Run tests on pull request (after)
         if: ${{ steps.changes.outputs.count != '0' }}
         continue-on-error: true
-        uses: ehennestad/matbox-actions/run-before-after-tests@main
+        uses: ehennestad/matbox-actions/run-before-after-tests@claude/project-thread-ybgasz
         with:
           working_directory: ${{ github.workspace }}/after
           test_file_list: ${{ steps.changes.outputs.test_file_list }}
@@ -190,7 +190,7 @@ jobs:
 
       - name: Report before/after results
         if: ${{ always() && steps.changes.outcome == 'success' }}
-        uses: ehennestad/matbox-actions/report-before-after-tests@main
+        uses: ehennestad/matbox-actions/report-before-after-tests@claude/project-thread-ybgasz
         with:
           test_file_list: ${{ steps.changes.outputs.test_file_list }}
           before_results: ${{ runner.temp }}/before.json
