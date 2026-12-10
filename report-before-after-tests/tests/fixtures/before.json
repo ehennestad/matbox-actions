@@ -1,0 +1,7 @@
+{"label":"before","matlab_release":"2026a","tests":[
+{"name":"ParserTest/testParsesNumber","file":"tests/ParserTest.m","status":"passed","duration":0.1,"diagnostics":[],"logs":[]},
+{"name":"ParserTest/testParsesEmpty","file":"tests/ParserTest.m","status":"failed","duration":0.1,"diagnostics":["VerificationFailed\nverifyEqual failed.\n--> Classes do not match.\n    \nActual Value:\n       \"\"\nExpected Value:\n       []"],"logs":[]},
+{"name":"ParserTest/testParsesNegative","file":"tests/ParserTest.m","status":"failed","duration":0.1,"diagnostics":["VerificationFailed\nverifyEqual failed.\n--> The numeric values are not equal using \"isequaln\".\n\nActual Value:\n     3\nExpected Value:\n    -3"],"logs":["parse(\"-3\") = 3"]},
+{"name":"ParserTest/testParsesHex","file":"tests/ParserTest.m","status":"passed","duration":0.1,"diagnostics":[],"logs":[]},
+{"name":"tests/NewFeatureTest.m","file":"tests/NewFeatureTest.m","status":"error","duration":0,"diagnostics":["MATLAB:UndefinedFunction: Undefined function 'newFeature' for input arguments of type 'double'."],"logs":[]}
+]}

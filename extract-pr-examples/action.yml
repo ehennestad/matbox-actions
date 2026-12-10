@@ -1,0 +1,34 @@
+name: 'Extract examples from a pull request description'
+description: 'Find the runnable MATLAB example blocks, and the output shown for them, in the description of the pull request'
+
+inputs:
+  output_file:
+    description: 'Absolute path of the JSON file to write the examples to'
+    required: true
+  github_token:
+    description: 'Token used to read the pull request'
+    default: ${{ github.token }}
+
+outputs:
+  count:
+    description: 'Number of runnable example blocks found'
+    value: ${{ steps.extract.outputs.count }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Extract examples
+      id: extract
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        REPOSITORY: ${{ github.repository }}
+        PULL_REQUEST: ${{ github.event.pull_request.number }}
+        OUTPUT_FILE: ${{ inputs.output_file }}
+      run: |
+        # Read the description as it is now: the event payload of a re-run
+        # holds the description from when the run was first triggered
+        bodyFile="$RUNNER_TEMP/pull-request-body.md"
+        gh api "repos/${REPOSITORY}/pulls/${PULL_REQUEST}" --jq '.body // ""' > "$bodyFile"
+        python3 -I "${{ github.action_path }}/extract_examples.py" --body "$bodyFile" --output "$OUTPUT_FILE"
+        echo "count=$(jq '.examples | length' "$OUTPUT_FILE")" >> "$GITHUB_OUTPUT"

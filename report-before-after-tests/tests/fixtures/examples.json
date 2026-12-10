@@ -1,0 +1,76 @@
+{
+ "examples": [
+  {
+   "id": "E1",
+   "scope": 3,
+   "heading": "Examples / Negative numbers",
+   "role": "setup",
+   "compare": false,
+   "code": "text = \"-3\";",
+   "expected": {
+    "before": null,
+    "after": null
+   }
+  },
+  {
+   "id": "E2",
+   "scope": 3,
+   "heading": "Examples / Negative numbers",
+   "role": "before",
+   "compare": true,
+   "code": "fprintf(\"value: %d\\n\", parse(text))",
+   "expected": {
+    "before": "value: 3",
+    "after": null
+   }
+  },
+  {
+   "id": "E3",
+   "scope": 3,
+   "heading": "Examples / Negative numbers",
+   "role": "after",
+   "compare": true,
+   "code": "fprintf(\"value: %d\\n\", parse(text))",
+   "expected": {
+    "before": null,
+    "after": "value: -30"
+   }
+  },
+  {
+   "id": "E4",
+   "scope": 4,
+   "heading": "Examples / Display only",
+   "role": "both",
+   "compare": true,
+   "code": "disp(parse(\"7\"))",
+   "expected": {
+    "before": "     7",
+    "after": "7"
+   }
+  },
+  {
+   "id": "E5",
+   "scope": 5,
+   "heading": "Examples / New function",
+   "role": "after",
+   "compare": false,
+   "code": "disp(datetime(\"now\"))",
+   "expected": {
+    "before": null,
+    "after": null
+   }
+  },
+  {
+   "id": "E6",
+   "scope": 6,
+   "heading": "How to test",
+   "role": "both",
+   "compare": true,
+   "code": "fprintf(\"ok: %d\\n\", parse(\"1\") == 1)",
+   "expected": {
+    "before": null,
+    "after": null
+   }
+  }
+ ]
+}

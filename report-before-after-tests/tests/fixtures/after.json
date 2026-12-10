@@ -1,0 +1,7 @@
+{"label":"after","matlab_release":"2026a","tests":[
+{"name":"ParserTest/testParsesNumber","file":"tests/ParserTest.m","status":"passed","duration":0.1,"diagnostics":[],"logs":[]},
+{"name":"ParserTest/testParsesEmpty","file":"tests/ParserTest.m","status":"passed","duration":0.1,"diagnostics":[],"logs":[]},
+{"name":"ParserTest/testParsesNegative","file":"tests/ParserTest.m","status":"passed","duration":0.1,"diagnostics":[],"logs":["parse(\"-3\") = -3"]},
+{"name":"ParserTest/testParsesHex","file":"tests/ParserTest.m","status":"passed","duration":0.1,"diagnostics":[],"logs":[]},
+{"name":"NewFeatureTest/testFeature","file":"tests/NewFeatureTest.m","status":"error","duration":0.1,"diagnostics":["MyToolbox:NotReady: newFeature is not | ready"],"logs":[]}
+]}

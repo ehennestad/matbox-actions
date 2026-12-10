@@ -1,0 +1,9 @@
+{
+    "name": "Before/After Tests",
+    "description": "On each pull request, run the tests it added or changed on the base branch and on the pull request, and post a before/after table as a comment.",
+    "iconName": "octicon git-compare",
+    "categories": [
+        "testing",
+        "MATLAB"
+    ]
+}

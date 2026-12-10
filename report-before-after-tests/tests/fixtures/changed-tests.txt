@@ -1,0 +1,2 @@
+tests/ParserTest.m
+tests/NewFeatureTest.m

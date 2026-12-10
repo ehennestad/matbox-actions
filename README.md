@@ -127,6 +127,9 @@ Do not pin to a commit SHA. The reusable workflows reference this repo's own act
 | [`check-package-readme`](./check-package-readme/) | Fail a release whose toolbox package would have no readme |
 | [`update-codemeta`](./update-codemeta/) | Update the release fields of a `codemeta.json` file |
 | [`update-citation`](./update-citation/) | Update the release fields of a `CITATION.cff` file |
+| [`run-before-after-tests`](./run-before-after-tests/) | Run a list of test files and save each result, with diagnostics and logged values, as JSON |
+| [`report-before-after-tests`](./report-before-after-tests/) | Compare a base-branch run with a pull request run and post the table on the pull request |
+| [`extract-pr-examples`](./extract-pr-examples/) | Find the runnable MATLAB examples, and their claimed output, in a pull request description |
 
 ## Badge Updates
 
@@ -154,6 +157,55 @@ If `update_badges` is omitted, badge updates run for all `push` events and same-
 
 The reusable workflows also expose a `badges_stale` output. Branch protection cannot require this output directly, but it can require the dependent `Badges current` job.
 
+## Before/After Tests on Pull Requests
+
+`before-after-tests-workflow.yml` shows a reviewer what each new or changed test in a pull request demonstrates, without running anything locally. It runs the test files the pull request added or changed twice:
+
+- **after**: on the pull request, where they should pass;
+- **before**: on the base branch's source with the pull request's tests folder laid over it, where a regression test should fail.
+
+It then posts one comment on the pull request, updated on every push, with a row for each test that fails on the base branch and passes with the pull request, each added or changed test method that passes on the base branch too (it does not show the change), and each test that fails with the pull request. A failed side shows the actual and expected values or the error identifier. A test can put a value in the table with `testCase.log(...)`. Tests the pull request did not change and whose result is the same are counted in a collapsed list.
+
+Test files are selected by file: every `.m` file under `tests_directory` that the pull request added or changed. Within those files, the report compares each test method's text with the base branch to tell which methods are new or changed.
+
+```yaml
+name: Before/after tests
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  before-after:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ehennestad/matbox-actions/.github/workflows/before-after-tests-workflow.yml@v1
+    with:
+      source_directory: src
+      tests_directory: tests
+      # MATLAB code to run in each checkout before the tests
+      setup_command: openminds.startup()
+      exclude_tags: LiveIntegration
+```
+
+A pull request from a fork gets a read-only token, so the comment is not posted; the report is still in the job summary. The job does not fail when tests fail: the regular test workflow gates the pull request.
+
+### Examples in the pull request description
+
+The same workflow checks the examples a pull request description shows. It runs each `matlab` code block under an `Examples` or `How to test` heading, a `matlab before` block on the base branch and a `matlab after` block on the pull request, and compares the output block that follows it with the real output. The comment gets a second table with one row per example and side: the output in the description matches, differs (with a diff), or is missing (with the real output to paste). So an output in a description is either confirmed by CI or flagged, and an example of a new function shows its real output. See [`extract-pr-examples`](./extract-pr-examples/) for how to write the blocks.
+
+To check the examples again when only the description changes, add the `edited` activity type to the calling workflow:
+
+```yaml
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, edited ]
+```
+
+The examples are code from the description, so they are never run for a pull request from a fork. Set `run_description_examples: false` to turn the check off.
+
 ## Workflow Templates
 
 Pre-configured workflow templates are available in [`.github/workflow-templates/`](./.github/workflow-templates/) for common scenarios:
@@ -162,6 +214,7 @@ Pre-configured workflow templates are available in [`.github/workflow-templates/
 - **`test-code.yml`** - Comprehensive testing workflow  
 - **`prepare-release.yml`** - Complete release automation
 - **`run-codespell.yml`** - Spell checking for documentation
+- **`before-after-tests.yml`** - Before/after table of changed tests on each pull request
 
 See the [workflow templates README](./.github/workflow-templates/README.md) for detailed usage instructions.
 

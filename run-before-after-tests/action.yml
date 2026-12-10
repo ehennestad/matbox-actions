@@ -1,0 +1,94 @@
+# Should only be used in a job where MATLAB and MatBox are installed in previous steps
+
+name: 'Run tests for a before/after comparison'
+description: 'Run a list of MATLAB test files in one checkout and save each test result, with its diagnostics and logged messages, as JSON'
+
+inputs:
+  working_directory:
+    description: 'Root folder of the checkout to run the tests in. The paths in test_file_list are relative to it.'
+    required: true
+  test_file_list:
+    description: 'Absolute path of a text file that names the test files to run, one path per line'
+    required: true
+  output_file:
+    description: 'Absolute path of the JSON file to write the results to'
+    required: true
+  label:
+    description: 'Which side this run is, "before" (the base branch) or "after" (the pull request). Stored in the JSON file, and decides which examples run.'
+    required: true
+  source_directory:
+    description: 'Folder with source code, relative to working_directory. It is added to the MATLAB path with its subfolders.'
+    default: 'src'
+  tests_directory:
+    description: 'Folder with test suites, relative to working_directory. It is added to the MATLAB path with its subfolders.'
+    default: 'tests'
+  install_requirements:
+    description: 'Whether to run matbox.installRequirements on working_directory before the tests, when it has a requirements.txt'
+    default: 'true'
+  setup_command:
+    description: 'MATLAB code to run in working_directory after the paths are set and before the tests, for example a startup function'
+    default: ''
+  exclude_tags:
+    description: 'Comma-separated test tags to leave out, for example LiveIntegration'
+    default: ''
+  examples_file:
+    description: 'Absolute path of a JSON file with examples from the pull request description, written by extract-pr-examples/extract_examples.py. Empty runs no examples.'
+    default: ''
+  examples_output_file:
+    description: 'Absolute path of the JSON file to write the output of the examples to'
+    default: ''
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run test files
+      uses: matlab-actions/run-command@v3
+      env:
+        # Let toolbox setup code authenticate its GitHub API calls
+        GITHUB_TOKEN: ${{ github.token }}
+        BEFORE_AFTER_WORKING_DIRECTORY: ${{ inputs.working_directory }}
+        BEFORE_AFTER_TEST_FILE_LIST: ${{ inputs.test_file_list }}
+        BEFORE_AFTER_OUTPUT_FILE: ${{ inputs.output_file }}
+        BEFORE_AFTER_LABEL: ${{ inputs.label }}
+        BEFORE_AFTER_SOURCE_DIRECTORY: ${{ inputs.source_directory }}
+        BEFORE_AFTER_TESTS_DIRECTORY: ${{ inputs.tests_directory }}
+        BEFORE_AFTER_INSTALL_REQUIREMENTS: ${{ inputs.install_requirements }}
+        BEFORE_AFTER_EXCLUDE_TAGS: ${{ inputs.exclude_tags }}
+        BEFORE_AFTER_EXAMPLES_FILE: ${{ inputs.examples_file }}
+        BEFORE_AFTER_EXAMPLES_OUTPUT_FILE: ${{ inputs.examples_output_file }}
+      with:
+        command: |
+          addpath("${{ github.action_path }}");
+          cd(getenv("BEFORE_AFTER_WORKING_DIRECTORY"));
+
+          sourceDirectory = getenv("BEFORE_AFTER_SOURCE_DIRECTORY");
+          if ~isempty(sourceDirectory) && isfolder(sourceDirectory)
+            addpath(genpath(sourceDirectory));
+          end
+          testsDirectory = getenv("BEFORE_AFTER_TESTS_DIRECTORY");
+          if ~isempty(testsDirectory) && isfolder(testsDirectory)
+            addpath(genpath(testsDirectory));
+          end
+
+          if getenv("BEFORE_AFTER_INSTALL_REQUIREMENTS") == "true" && isfile("requirements.txt")
+            matbox.installRequirements(pwd);
+          end
+
+          ${{ inputs.setup_command }}
+
+          excludeTags = strtrim(split(string(getenv("BEFORE_AFTER_EXCLUDE_TAGS")), ","))';
+          excludeTags(excludeTags == "") = [];
+
+          runBeforeAfterTests( ...
+            getenv("BEFORE_AFTER_TEST_FILE_LIST"), ...
+            getenv("BEFORE_AFTER_OUTPUT_FILE"), ...
+            "ExcludeTags", excludeTags, ...
+            "Label", getenv("BEFORE_AFTER_LABEL"));
+
+          examplesFile = getenv("BEFORE_AFTER_EXAMPLES_FILE");
+          if ~isempty(examplesFile) && isfile(examplesFile)
+            runBodyExamples( ...
+              examplesFile, ...
+              getenv("BEFORE_AFTER_EXAMPLES_OUTPUT_FILE"), ...
+              getenv("BEFORE_AFTER_LABEL"));
+          end
