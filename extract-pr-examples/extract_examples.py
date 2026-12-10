@@ -22,7 +22,7 @@ The fenced block that follows a code block, with no language or with
 ``text``, ``output`` or ``console``, is the output the description claims:
 
 - after a ``before`` or ``after`` block, the output of that side;
-- after an untagged block, one output block is the pull request's output,
+- after an untagged block, one output block is the output on both sides,
   two are the base branch's and then the pull request's. An output block can
   also name its side: ``text before`` or ``text after``.
 
@@ -128,10 +128,17 @@ def extract(body):
                 side = (flags & {"before", "after"}).pop()
             else:
                 untagged_outputs += 1
-                if untagged_outputs == 2:
-                    # Two outputs after one block: the first was the base's
-                    current["expected"]["before"] = current["expected"]["after"]
-                    current["expected"]["after"] = None
+                if untagged_outputs == 1:
+                    # One output after an untagged block holds on both sides
+                    for each_side in ("before", "after"):
+                        if current["expected"][each_side] is None:
+                            current["expected"][each_side] = text
+                    continue
+                if untagged_outputs > 2:
+                    continue
+                # Two outputs: the first was the base's, this one is the
+                # pull request's
+                current["expected"]["after"] = None
                 side = "after"
             if current["expected"][side] is None:
                 current["expected"][side] = text

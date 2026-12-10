@@ -37,10 +37,10 @@ class ExtractTest(unittest.TestCase):
     def test_two_outputs_after_untagged_block_are_before_then_after(self):
         self.assertEqual(self.by_id["E4"]["expected"], {"before": "     7", "after": "7"})
 
-    def test_one_output_after_untagged_block_is_the_pull_request_output(self):
+    def test_one_output_after_untagged_block_holds_on_both_sides(self):
         body = "## Examples\n```matlab\ndisp(1)\n```\n```text\n1\n```\n"
         example = extract_examples.extract(body)[0]
-        self.assertEqual(example["expected"], {"before": None, "after": "1"})
+        self.assertEqual(example["expected"], {"before": "1", "after": "1"})
 
     def test_output_block_can_name_its_side(self):
         body = "## Examples\n```matlab\ndisp(1)\n```\n```text before\n0\n```\n"
@@ -70,7 +70,7 @@ class ExtractTest(unittest.TestCase):
         body = "## Examples\r\n```matlab\r\ndisp(1)\r\n```\r\n```\r\n1\r\n```\r\n"
         example = extract_examples.extract(body)[0]
         self.assertEqual(example["code"], "disp(1)")
-        self.assertEqual(example["expected"]["after"], "1")
+        self.assertEqual(example["expected"], {"before": "1", "after": "1"})
 
 
 if __name__ == "__main__":

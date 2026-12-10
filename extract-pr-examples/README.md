@@ -19,7 +19,7 @@ Add `no-compare`, as in ` ```matlab after no-compare `, to run a block and show 
 The output a block is claimed to print goes in the next fenced block, with no language or with `text`:
 
 - after a `before` or `after` block, it is that side's output;
-- after an untagged block, one output block is the pull request's output, and two are the base branch's and then the pull request's.
+- after an untagged block, one output block is the output on both sides (the example shows something that did not change), and two are the base branch's and then the pull request's.
 
 Blocks under the same subsection heading share a workspace on each side, so the variables of a `setup` block are visible to the blocks after it. Each subsection starts with an empty workspace.
 
