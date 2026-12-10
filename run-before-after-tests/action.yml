@@ -14,8 +14,8 @@ inputs:
     description: 'Absolute path of the JSON file to write the results to'
     required: true
   label:
-    description: 'Label stored in the JSON file, such as "before" or "after"'
-    default: ''
+    description: 'Which side this run is, "before" (the base branch) or "after" (the pull request). Stored in the JSON file, and decides which examples run.'
+    required: true
   source_directory:
     description: 'Folder with source code, relative to working_directory. It is added to the MATLAB path with its subfolders.'
     default: 'src'
@@ -30,6 +30,12 @@ inputs:
     default: ''
   exclude_tags:
     description: 'Comma-separated test tags to leave out, for example LiveIntegration'
+    default: ''
+  examples_file:
+    description: 'Absolute path of a JSON file with examples from the pull request description, written by extract-pr-examples/extract_examples.py. Empty runs no examples.'
+    default: ''
+  examples_output_file:
+    description: 'Absolute path of the JSON file to write the output of the examples to'
     default: ''
 
 runs:
@@ -48,6 +54,8 @@ runs:
         BEFORE_AFTER_TESTS_DIRECTORY: ${{ inputs.tests_directory }}
         BEFORE_AFTER_INSTALL_REQUIREMENTS: ${{ inputs.install_requirements }}
         BEFORE_AFTER_EXCLUDE_TAGS: ${{ inputs.exclude_tags }}
+        BEFORE_AFTER_EXAMPLES_FILE: ${{ inputs.examples_file }}
+        BEFORE_AFTER_EXAMPLES_OUTPUT_FILE: ${{ inputs.examples_output_file }}
       with:
         command: |
           addpath("${{ github.action_path }}");
@@ -76,3 +84,11 @@ runs:
             getenv("BEFORE_AFTER_OUTPUT_FILE"), ...
             "ExcludeTags", excludeTags, ...
             "Label", getenv("BEFORE_AFTER_LABEL"));
+
+          examplesFile = getenv("BEFORE_AFTER_EXAMPLES_FILE");
+          if ~isempty(examplesFile) && isfile(examplesFile)
+            runBodyExamples( ...
+              examplesFile, ...
+              getenv("BEFORE_AFTER_EXAMPLES_OUTPUT_FILE"), ...
+              getenv("BEFORE_AFTER_LABEL"));
+          end

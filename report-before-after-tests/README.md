@@ -12,6 +12,8 @@ A failed side shows the actual and expected values, or the error identifier and 
 
 A test method is new or changed when its text, from its `function` line to the next, differs from the base branch's version of the file.
 
+When given the examples of the pull request description (from [`extract-pr-examples`](../extract-pr-examples/)) and their real output on each side, the report gets a second table: one row per example and side, saying whether the output shown in the description matches the real output, differs from it (with a diff) or is missing (with the real output).
+
 ## Inputs
 
 | Input | Default | Description |
@@ -21,6 +23,8 @@ A test method is new or changed when its text, from its `function` line to the n
 | `after_results` | | JSON results on the pull request |
 | `base_tests_directory` | | Folder holding the base branch versions of the changed test files |
 | `head_tests_directory` | | Folder holding the pull request versions |
+| `examples_file` | `''` | JSON file of the description's examples; empty leaves the section out |
+| `before_examples_output`, `after_examples_output` | `''` | JSON output of the examples on each side |
 | `base_label`, `head_label` | | How the report names each side |
 | `post_comment` | `true` | Post or update the pull request comment |
 | `only_update_comment` | `false` | Post only if an earlier comment exists, for a run with nothing to compare |

@@ -87,6 +87,70 @@ class RenderTest(unittest.TestCase):
         self.assertIn("did not run on the pull request", text)
 
 
+class ExamplesTest(unittest.TestCase):
+    def render(self, with_tests=False, before="examples-before.json", after="examples-after.json"):
+        with tempfile.TemporaryDirectory() as folder:
+            output = os.path.join(folder, "report.md")
+            missing = os.path.join(folder, "missing.json")
+            arguments = [
+                "--files", fixture("changed-tests.txt") if with_tests else os.path.join(folder, "none.txt"),
+                "--before", fixture("before.json"),
+                "--after", fixture("after.json"),
+                "--base-tests", fixture("base"),
+                "--head-tests", fixture("head"),
+                "--examples", fixture("examples.json"),
+                "--before-examples", fixture(before) if before else missing,
+                "--after-examples", fixture(after) if after else missing,
+                "--output", output,
+            ]
+            report.main(arguments)
+            with open(output, encoding="utf-8") as file:
+                return file.read()
+
+    def rows(self, text, example_id):
+        return [line for line in text.splitlines() if line.startswith(f"| {example_id}:")]
+
+    def test_examples_alone_leave_out_the_tests_section(self):
+        text = self.render()
+        self.assertTrue(text.startswith(report.MARKER))
+        self.assertIn("examples in the pull request description", text)
+        self.assertNotIn("tests changed in this pull request", text)
+
+    def test_examples_follow_the_tests_section(self):
+        text = self.render(with_tests=True)
+        self.assertLess(text.index("tests changed in this pull request"),
+                        text.index("examples in the pull request description"))
+
+    def test_matching_output(self):
+        self.assertIn("✅ matches", self.rows(self.render(), "E2")[0])
+
+    def test_differing_output_shows_a_diff(self):
+        text = self.render()
+        self.assertIn("❌ differs", self.rows(text, "E3")[0])
+        self.assertIn("-value: -30", text)
+        self.assertIn("+value: -3", text)
+
+    def test_blank_lines_and_indentation_are_ignored(self):
+        rows = self.rows(self.render(), "E4")
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all("✅ matches" in row for row in rows))
+
+    def test_no_compare_and_missing_output(self):
+        text = self.render()
+        self.assertIn("not compared", self.rows(text, "E5")[0])
+        rows = self.rows(text, "E6")
+        self.assertTrue(all("no output in the description" in row for row in rows))
+        self.assertIn("Error: Undefined function 'parse'", text)
+
+    def test_setup_block_has_no_row(self):
+        self.assertEqual(self.rows(self.render(), "E1"), [])
+
+    def test_side_that_did_not_run(self):
+        text = self.render(before=None)
+        self.assertIn("did not run on the before (base) side", text)
+        self.assertIn("not run", self.rows(text, "E2")[0])
+
+
 class HelperTest(unittest.TestCase):
     def test_method_name(self):
         self.assertEqual(report.method_name("pkg.MyTest/testX(p=1)"), "testX")

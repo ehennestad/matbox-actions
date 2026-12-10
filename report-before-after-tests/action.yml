@@ -17,6 +17,15 @@ inputs:
   head_tests_directory:
     description: 'Folder holding the pull request versions of the changed test files, at the same relative paths'
     required: true
+  examples_file:
+    description: 'JSON file of the examples in the pull request description, from extract-pr-examples. Empty or missing leaves the examples section out.'
+    default: ''
+  before_examples_output:
+    description: 'JSON output of the examples on the base branch, from run-before-after-tests'
+    default: ''
+  after_examples_output:
+    description: 'JSON output of the examples on the pull request, from run-before-after-tests'
+    default: ''
   base_label:
     description: 'How the report names the base side, such as "main @ abc1234"'
     default: 'the base branch'
@@ -46,6 +55,9 @@ runs:
         HEAD_TESTS_DIRECTORY: ${{ inputs.head_tests_directory }}
         BASE_LABEL: ${{ inputs.base_label }}
         HEAD_LABEL: ${{ inputs.head_label }}
+        EXAMPLES_FILE: ${{ inputs.examples_file }}
+        BEFORE_EXAMPLES_OUTPUT: ${{ inputs.before_examples_output }}
+        AFTER_EXAMPLES_OUTPUT: ${{ inputs.after_examples_output }}
       run: |
         python3 -I "${{ github.action_path }}/report_before_after.py" \
           --files "$TEST_FILE_LIST" \
@@ -55,6 +67,9 @@ runs:
           --head-tests "$HEAD_TESTS_DIRECTORY" \
           --base-label "$BASE_LABEL" \
           --head-label "$HEAD_LABEL" \
+          --examples "$EXAMPLES_FILE" \
+          --before-examples "$BEFORE_EXAMPLES_OUTPUT" \
+          --after-examples "$AFTER_EXAMPLES_OUTPUT" \
           --output "$RUNNER_TEMP/before-after-comment.md" \
           --full-output "$RUNNER_TEMP/before-after-report.md"
         cat "$RUNNER_TEMP/before-after-report.md" >> "$GITHUB_STEP_SUMMARY"

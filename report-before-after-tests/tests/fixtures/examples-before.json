@@ -1,0 +1,6 @@
+{"side":"before","examples":[
+{"id":"E1","output":""},
+{"id":"E2","output":"value: 3\n"},
+{"id":"E4","output":"\n     7\n\n"},
+{"id":"E6","output":"Error: Undefined function 'parse' for input arguments of type 'string'."}
+]}

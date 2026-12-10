@@ -129,6 +129,7 @@ Do not pin to a commit SHA. The reusable workflows reference this repo's own act
 | [`update-citation`](./update-citation/) | Update the release fields of a `CITATION.cff` file |
 | [`run-before-after-tests`](./run-before-after-tests/) | Run a list of test files and save each result, with diagnostics and logged values, as JSON |
 | [`report-before-after-tests`](./report-before-after-tests/) | Compare a base-branch run with a pull request run and post the table on the pull request |
+| [`extract-pr-examples`](./extract-pr-examples/) | Find the runnable MATLAB examples, and their claimed output, in a pull request description |
 
 ## Badge Updates
 
@@ -189,6 +190,21 @@ jobs:
 ```
 
 A pull request from a fork gets a read-only token, so the comment is not posted; the report is still in the job summary. The job does not fail when tests fail: the regular test workflow gates the pull request.
+
+### Examples in the pull request description
+
+The same workflow checks the examples a pull request description shows. It runs each `matlab` code block under an `Examples` or `How to test` heading, a `matlab before` block on the base branch and a `matlab after` block on the pull request, and compares the output block that follows it with the real output. The comment gets a second table with one row per example and side: the output in the description matches, differs (with a diff), or is missing (with the real output to paste). So an output in a description is either confirmed by CI or flagged, and an example of a new function shows its real output. See [`extract-pr-examples`](./extract-pr-examples/) for how to write the blocks.
+
+To check the examples again when only the description changes, add the `edited` activity type to the calling workflow:
+
+```yaml
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, edited ]
+```
+
+The examples are code from the description, so they are never run for a pull request from a fork. Set `run_description_examples: false` to turn the check off.
 
 ## Workflow Templates
 

@@ -5,11 +5,13 @@ on:
     branches: [ main ]
     paths:
       - 'report-before-after-tests/**'
+      - 'extract-pr-examples/**'
       - '.github/workflows/_internal-test-before-after-report.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'report-before-after-tests/**'
+      - 'extract-pr-examples/**'
       - '.github/workflows/_internal-test-before-after-report.yml'
   workflow_dispatch:
 
@@ -26,4 +28,6 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Run tests
-        run: python3 -m unittest discover -s report-before-after-tests/tests -v
+        run: |
+          python3 -m unittest discover -s report-before-after-tests/tests -v
+          python3 -m unittest discover -s extract-pr-examples/tests -v
