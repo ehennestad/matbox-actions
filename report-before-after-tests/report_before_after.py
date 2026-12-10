@@ -41,6 +41,8 @@ FUNCTION_PATTERN = re.compile(
     re.MULTILINE,
 )
 
+LABEL_PATTERN = re.compile(r"(Actual|Expected)( [^:]+)?:")
+
 STATUS_ICONS = {
     "passed": "✅ passed",
     "failed": "❌ failed",
@@ -152,7 +154,7 @@ def value_after(lines, label):
             values = []
             for next_line in lines[index + 1:]:
                 stripped = next_line.strip()
-                if not stripped or stripped.endswith("Value:") or stripped.startswith("-->"):
+                if not stripped or LABEL_PATTERN.fullmatch(stripped) or stripped.startswith("-->"):
                     break
                 values.append(stripped)
             return " ".join(values)
@@ -162,10 +164,17 @@ def value_after(lines, label):
 def short_diagnostic(text):
     """Condense a failure diagnostic into one line for a table cell."""
     lines = text.splitlines()
+    # A comparison prints "Actual Value:" and "Expected Value:", and some
+    # print a pair for a property, such as "Actual Number of Elements:"
+    for match in re.finditer(r"^[ \t]*Actual( [^:\n]+)?:[ \t]*$", text, re.MULTILINE):
+        suffix = match.group(1) or ""
+        actual = value_after(lines, f"Actual{suffix}:")
+        expected = value_after(lines, f"Expected{suffix}:")
+        if actual is not None and expected is not None:
+            what = suffix.strip().lower()
+            what = "" if what in ("", "value") else f" {what}"
+            return f"actual{what} {code(actual, 60)}, expected {code(expected, 60)}"
     actual = value_after(lines, "Actual Value:")
-    expected = value_after(lines, "Expected Value:")
-    if actual is not None and expected is not None:
-        return f"actual {code(actual, 60)}, expected {code(expected, 60)}"
     if actual is not None:
         return f"actual {code(actual, 100)}"
 

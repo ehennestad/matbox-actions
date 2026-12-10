@@ -103,6 +103,18 @@ class HelperTest(unittest.TestCase):
         text = "VerificationFailed\nverifyTrue failed.\n--> The value must evaluate to \"true\"."
         self.assertEqual(report.short_diagnostic(text), '`The value must evaluate to "true".`')
 
+    def test_short_diagnostic_uses_property_pair(self):
+        text = (
+            "AssertionFailed\nassertNumElements failed.\n"
+            "--> The value did not have the correct number of elements.\n    \n"
+            "    Actual Number of Elements:\n         0\n"
+            "    Expected Number of Elements:\n         1\n\n"
+            "Actual Value:\n  0×0 empty cell array"
+        )
+        self.assertEqual(
+            report.short_diagnostic(text), "actual number of elements `0`, expected `1`"
+        )
+
     def test_shorten_closes_code_block(self):
         text = "a" * 10 + "\n```text\n" + "b" * 100
         shortened = report.shorten(text, limit=30)
