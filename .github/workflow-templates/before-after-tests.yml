@@ -1,0 +1,40 @@
+name: Before/after tests
+
+# Posts a table on each pull request comparing the tests it added or changed
+# on the base branch (before) and on the pull request (after).
+
+on:
+  pull_request:
+    branches: [ $default-branch ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  before-after:
+    name: Before/after tests
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ehennestad/matbox-actions/.github/workflows/before-after-tests-workflow.yml@v1
+    with:
+      # Path to directory with code. It is added to the MATLAB path
+      source_directory: src
+
+      # Path to directory containing tests. Changed .m files in it are the
+      # tests that are compared
+      tests_directory: tests
+
+      # Optional MATLAB code to run in each checkout before the tests, for
+      # example a startup function of a required toolbox
+      setup_command: ''
+
+      # Optional comma-separated test tags to leave out
+      exclude_tags: ''
+
+      # Name of MATLAB Release to use for running the tests
+      matlab_release: latest
+
+      # Whether to cache the MATLAB installation for faster subsequent setups
+      matlab_use_cache: false

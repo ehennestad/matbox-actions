@@ -1,0 +1,203 @@
+name: Before/after tests
+
+# Runs the test files a pull request added or changed twice: on the pull
+# request, where they should pass (after), and on the base branch's source
+# with the pull request's tests folder laid over it, where a regression test
+# should fail (before). Posts a table of the two results on the pull request,
+# so a reviewer sees what each new or changed test shows without running it.
+#
+# Call it from a workflow that runs on pull_request. The calling job needs
+# pull-requests: write to post the comment; without it the report is still
+# written to the job summary.
+
+on:
+  workflow_call:
+    inputs:
+      source_directory:
+        description: Folder with source code. It is added to the MATLAB path with its subfolders.
+        type: string
+        default: 'src'
+      tests_directory:
+        description: Folder with test suites. A changed .m file in it is a candidate test file, and the whole folder is laid over the base branch for the before run.
+        type: string
+        default: 'tests'
+      matlab_release:
+        description: MATLAB release to run the tests in.
+        type: string
+        default: 'latest'
+      matlab_use_cache:
+        description: Whether to cache the MATLAB installation for faster subsequent setups.
+        type: boolean
+        default: false
+      matlab_products:
+        description: Optional list of MATLAB products to install.
+        type: string
+        default: ''
+      matbox_version:
+        description: MatBox version to install ("latest" or a specific version like "0.9.10").
+        type: string
+        default: 'latest'
+      needs_virtual_display:
+        description: Whether to install virtual display for testing.
+        type: boolean
+        default: false
+      install_requirements:
+        description: Whether to run matbox.installRequirements on each checkout that has a requirements.txt.
+        type: boolean
+        default: true
+      setup_command:
+        description: MATLAB code to run in each checkout's root folder before the tests, after the source and tests folders are on the path. Example, openminds.startup()
+        type: string
+        default: ''
+      exclude_tags:
+        description: Comma-separated test tags to leave out, for example LiveIntegration.
+        type: string
+        default: ''
+      post_comment:
+        description: Whether to post the report as a pull request comment. The report is always written to the job summary.
+        type: boolean
+        default: true
+
+jobs:
+  before_after:
+    name: Compare changed tests before and after
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    env:
+      TESTS_DIRECTORY: ${{ inputs.tests_directory }}
+
+    steps:
+      # The merge commit is the pull request applied to the base branch; its
+      # first parent is the base branch it was merged with.
+      - name: Check out pull request
+        uses: actions/checkout@v6
+        with:
+          path: after
+          fetch-depth: 2
+
+      - name: Find changed test files
+        id: changes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          testsDirectory="${TESTS_DIRECTORY#./}"
+          testsDirectory="${testsDirectory%/}"
+          changedFiles="$RUNNER_TEMP/changed-files.txt"
+          : > "$changedFiles"
+          page=1
+          while :; do
+            files=$(gh api "repos/${REPOSITORY}/pulls/${PULL_REQUEST}/files?per_page=100&page=${page}")
+            jq -r '.[] | select(.status != "removed") | .filename' <<< "$files" >> "$changedFiles"
+            [ "$(jq length <<< "$files")" -lt 100 ] && break
+            page=$((page + 1))
+          done
+
+          testFileList="$RUNNER_TEMP/changed-tests.txt"
+          grep -E "^${testsDirectory}/.*\.m$" "$changedFiles" > "$testFileList" || true
+
+          count=$(grep -c . "$testFileList" || true)
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
+          echo "test_file_list=${testFileList}" >> "$GITHUB_OUTPUT"
+          echo "Changed .m files in ${testsDirectory}: ${count}"
+          cat "$testFileList"
+
+      - name: Prepare base checkout with the pull request's tests
+        id: base
+        shell: bash
+        env:
+          TEST_FILE_LIST: ${{ steps.changes.outputs.test_file_list }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          testsDirectory="${TESTS_DIRECTORY#./}"
+          testsDirectory="${testsDirectory%/}"
+          git -C after worktree add --detach "$GITHUB_WORKSPACE/before" HEAD^1
+
+          # Keep the base branch's version of each changed test file, so the
+          # report can tell which test methods the pull request added or changed
+          mkdir -p base-tests
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            if git -C after cat-file -e "HEAD^1:${file}" 2>/dev/null; then
+              mkdir -p "base-tests/$(dirname "$file")"
+              git -C after show "HEAD^1:${file}" > "base-tests/${file}"
+            fi
+          done < "$TEST_FILE_LIST"
+
+          if [ -d "after/${testsDirectory}" ]; then
+            mkdir -p "before/${testsDirectory}"
+            cp -a "after/${testsDirectory}/." "before/${testsDirectory}/"
+          fi
+
+          echo "base_label=${BASE_REF} @ $(git -C after rev-parse --short HEAD^1)" >> "$GITHUB_OUTPUT"
+          echo "head_label=#${PULL_REQUEST} @ ${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      # Install the virtual display before installing MATLAB
+      - name: Start virtual display server
+        if: ${{ steps.changes.outputs.count != '0' && inputs.needs_virtual_display }}
+        run: |
+          sudo apt-get install -y xvfb
+          Xvfb :99 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+
+      - name: Set up MATLAB (${{ inputs.matlab_release }})
+        if: ${{ steps.changes.outputs.count != '0' }}
+        uses: matlab-actions/setup-matlab@v3
+        with:
+          release: ${{ inputs.matlab_release }}
+          cache: ${{ inputs.matlab_use_cache }}
+          products: ${{ inputs.matlab_products }}
+
+      - name: Install MatBox
+        if: ${{ steps.changes.outputs.count != '0' }}
+        uses: ehennestad/matbox-actions/install-matbox@main
+        with:
+          version: ${{ inputs.matbox_version }}
+
+      - name: Run tests on base branch (before)
+        if: ${{ steps.changes.outputs.count != '0' }}
+        continue-on-error: true
+        uses: ehennestad/matbox-actions/run-before-after-tests@main
+        with:
+          working_directory: ${{ github.workspace }}/before
+          test_file_list: ${{ steps.changes.outputs.test_file_list }}
+          output_file: ${{ runner.temp }}/before.json
+          label: before
+          source_directory: ${{ inputs.source_directory }}
+          tests_directory: ${{ inputs.tests_directory }}
+          install_requirements: ${{ inputs.install_requirements }}
+          setup_command: ${{ inputs.setup_command }}
+          exclude_tags: ${{ inputs.exclude_tags }}
+
+      - name: Run tests on pull request (after)
+        if: ${{ steps.changes.outputs.count != '0' }}
+        continue-on-error: true
+        uses: ehennestad/matbox-actions/run-before-after-tests@main
+        with:
+          working_directory: ${{ github.workspace }}/after
+          test_file_list: ${{ steps.changes.outputs.test_file_list }}
+          output_file: ${{ runner.temp }}/after.json
+          label: after
+          source_directory: ${{ inputs.source_directory }}
+          tests_directory: ${{ inputs.tests_directory }}
+          install_requirements: ${{ inputs.install_requirements }}
+          setup_command: ${{ inputs.setup_command }}
+          exclude_tags: ${{ inputs.exclude_tags }}
+
+      - name: Report before/after results
+        if: ${{ always() && steps.changes.outcome == 'success' }}
+        uses: ehennestad/matbox-actions/report-before-after-tests@main
+        with:
+          test_file_list: ${{ steps.changes.outputs.test_file_list }}
+          before_results: ${{ runner.temp }}/before.json
+          after_results: ${{ runner.temp }}/after.json
+          base_tests_directory: ${{ github.workspace }}/base-tests
+          head_tests_directory: ${{ github.workspace }}/after
+          base_label: ${{ steps.base.outputs.base_label }}
+          head_label: ${{ steps.base.outputs.head_label }}
+          post_comment: ${{ inputs.post_comment }}
+          only_update_comment: ${{ steps.changes.outputs.count == '0' }}

@@ -1,0 +1,101 @@
+name: 'Report before/after test results'
+description: 'Compare a test run on the base branch with a run on a pull request, write the comparison to the job summary and post it as a pull request comment'
+
+inputs:
+  test_file_list:
+    description: 'Text file that names the changed test files, one path per line'
+    required: true
+  before_results:
+    description: 'JSON results of the run on the base branch, from run-before-after-tests. A missing file means the run failed.'
+    required: true
+  after_results:
+    description: 'JSON results of the run on the pull request, from run-before-after-tests. A missing file means the run failed.'
+    required: true
+  base_tests_directory:
+    description: 'Folder holding the base branch versions of the changed test files, at the same relative paths'
+    required: true
+  head_tests_directory:
+    description: 'Folder holding the pull request versions of the changed test files, at the same relative paths'
+    required: true
+  base_label:
+    description: 'How the report names the base side, such as "main @ abc1234"'
+    default: 'the base branch'
+  head_label:
+    description: 'How the report names the pull request side'
+    default: 'the pull request'
+  post_comment:
+    description: 'Whether to post the report as a pull request comment, updating the comment from an earlier run'
+    default: 'true'
+  only_update_comment:
+    description: 'Whether to post only when an earlier comment exists to update, for a run with nothing to compare'
+    default: 'false'
+  github_token:
+    description: 'Token with pull-requests write permission, used to post the comment'
+    default: ${{ github.token }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Write before/after report
+      shell: bash
+      env:
+        TEST_FILE_LIST: ${{ inputs.test_file_list }}
+        BEFORE_RESULTS: ${{ inputs.before_results }}
+        AFTER_RESULTS: ${{ inputs.after_results }}
+        BASE_TESTS_DIRECTORY: ${{ inputs.base_tests_directory }}
+        HEAD_TESTS_DIRECTORY: ${{ inputs.head_tests_directory }}
+        BASE_LABEL: ${{ inputs.base_label }}
+        HEAD_LABEL: ${{ inputs.head_label }}
+      run: |
+        python3 -I "${{ github.action_path }}/report_before_after.py" \
+          --files "$TEST_FILE_LIST" \
+          --before "$BEFORE_RESULTS" \
+          --after "$AFTER_RESULTS" \
+          --base-tests "$BASE_TESTS_DIRECTORY" \
+          --head-tests "$HEAD_TESTS_DIRECTORY" \
+          --base-label "$BASE_LABEL" \
+          --head-label "$HEAD_LABEL" \
+          --output "$RUNNER_TEMP/before-after-comment.md" \
+          --full-output "$RUNNER_TEMP/before-after-report.md"
+        cat "$RUNNER_TEMP/before-after-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Post report as pull request comment
+      if: ${{ inputs.post_comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        REPOSITORY: ${{ github.repository }}
+        PULL_REQUEST: ${{ github.event.pull_request.number }}
+        ONLY_UPDATE: ${{ inputs.only_update_comment }}
+      run: |
+        marker='<!-- matbox-actions:before-after-tests -->'
+        commentId=""
+        page=1
+        while :; do
+          if ! comments=$(gh api "repos/${REPOSITORY}/issues/${PULL_REQUEST}/comments?per_page=100&page=${page}"); then
+            echo "::warning::Could not read the pull request comments. The report is in the job summary."
+            exit 0
+          fi
+          commentId=$(jq -r --arg marker "$marker" 'map(select(.body | startswith($marker))) | .[0].id // empty' <<< "$comments")
+          if [ -n "$commentId" ] || [ "$(jq length <<< "$comments")" -lt 100 ]; then
+            break
+          fi
+          page=$((page + 1))
+        done
+
+        body="$RUNNER_TEMP/before-after-comment.md"
+        if [ -n "$commentId" ]; then
+          if gh api -X PATCH "repos/${REPOSITORY}/issues/comments/${commentId}" -F "body=@${body}" > /dev/null; then
+            echo "Updated comment ${commentId}"
+          else
+            echo "::warning::Could not update the before/after comment. The report is in the job summary."
+          fi
+        elif [ "$ONLY_UPDATE" != "true" ]; then
+          if gh api -X POST "repos/${REPOSITORY}/issues/${PULL_REQUEST}/comments" -F "body=@${body}" > /dev/null; then
+            echo "Posted before/after comment"
+          else
+            echo "::warning::Could not post the before/after comment (a pull request from a fork gets a read-only token). The report is in the job summary."
+          fi
+        else
+          echo "Nothing to compare and no earlier comment to update."
+        fi

@@ -1,0 +1,29 @@
+name: Test before/after report
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'report-before-after-tests/**'
+      - '.github/workflows/_internal-test-before-after-report.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'report-before-after-tests/**'
+      - '.github/workflows/_internal-test-before-after-report.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run before/after report tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Run tests
+        run: python3 -m unittest discover -s report-before-after-tests/tests -v

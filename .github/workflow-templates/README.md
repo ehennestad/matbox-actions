@@ -9,6 +9,7 @@ This directory contains GitHub workflow templates for MATLAB toolbox development
 - **`analyse-code.yml`** - Runs code analysis on MATLAB code using MatBox tools
 - **`test-code.yml`** - Comprehensive testing workflow that runs code analysis and unit tests
 - **`run-codespell.yml`** - Spell checking workflow for documentation and comments
+- **`before-after-tests.yml`** - Posts a before/after table of the tests each pull request added or changed
 
 ### Release Management
 

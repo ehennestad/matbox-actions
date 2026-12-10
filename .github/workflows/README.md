@@ -43,6 +43,9 @@ A workflow for checking code using MATLAB's Code Analyzer
 ### `test-code-workflow.yml`
 A workflow for running test suites in MATLAB
 
+### `before-after-tests-workflow.yml`
+Runs the test files a pull request added or changed on the base branch (with the pull request's tests laid over it) and on the pull request, and posts a before/after table as a pull request comment. See [Before/After Tests on Pull Requests](../../README.md#beforeafter-tests-on-pull-requests).
+
 
 ## Job Workflows
 
